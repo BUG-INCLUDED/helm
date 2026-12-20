@@ -1,54 +1,73 @@
-<p align="center"><img src="docs/helm.png" width="80" height="80" alt=""></p>
+<p align="center"><img src="docs/helm.png" width="64" height="64" alt=""></p>
 <h1 align="center">Helm</h1>
-<p align="center">Offline reminders for Android · 0.5.2 alpha · Apache 2.0</p>
+<p align="center"><strong>Offline reminders for Android</strong><br>0.5.2 alpha · Android 8.0+</p>
 
-Set a schedule once. When a reminder appears, tap **Done** or **Skip** without opening Helm. See what’s due next in Today, or look back at the week in Insights.
+Set a daily walk reminder. Tap **Done** or **Skip** in the notification. Either way, Helm reminds you tomorrow.
 
-[Using Helm](docs/guide.md) · [Moving from an earlier alpha](#moving-from-an-earlier-alpha) · [Build and test](#build-and-test) · [Licensing](LICENSING.md)
+[Build the app](#build-and-test) · [Move from 0.5.1](#moving-from-an-earlier-alpha) · [Guide](docs/guide.md)
 
-![Helm showing an evening walk due now, tasks grouped by category and a four-week summary. All figures are examples.](docs/overview.png)
+<a href="docs/overview.png"><picture>
+  <source media="(max-width: 540px)" srcset="docs/today.png">
+  <img src="docs/overview.png" alt="Evening walk is due in Today. Open the full preview to see Tasks and four weeks of sample history in Insights.">
+</picture></a>
 
-## What Helm does
+## How reminders work
 
-- **Reminders** can repeat daily, on selected days or every few days. Choose how many alerts to send and how far apart. The default is three alerts in total, five minutes apart.
-- **Today** lets you move one reminder without changing the recurring task. Flexible mode reduces repeat alerts and leaves those days out of completion rates.
-- **Personal tasks** can include a meal prep alert, a workout suggestion, or paired bedtime and wake-up reminders. The time between two confirmations may differ from actual sleep.
-- **Finance** records payments and monthly check-ins in Moroccan dirhams. Helm never transfers money or connects to a bank. Financial features require Android 11 or later and a screen lock for confirmation.
-- **Insights** separates skipped reminders, unanswered alerts and delivery failures. Review individual entries and correct the time or outcome.
+In **Tasks → Add task**, choose a category, title and time. Repeat daily, on selected weekdays or every few days. Helm follows your phone’s clock.
 
-[Setup](docs/setup.png) · [Task templates](docs/templates.png) · [Time picker](docs/controls.png) · [Insights](docs/insights.png) · [Payments and backups](docs/records.png) · [Settings](docs/screens.png)
+- **Busy?** Leave the notification alone. By default, Helm sends up to three alerts, five minutes apart. You can change the interval or choose one alert.
+- **Skipping today?** Swipe away a standalone reminder to stop repeats and record a skip. Dismissing a group, an alert within a group or a meal prep alert leaves the outcome unchanged.
+- **Change of plans?** Move one walk in **Today** without changing your schedule. Correct mistakes in **Insights → History**.
+
+Helm marks a reminder unanswered 30 minutes after the last alert. Insights tracks skips and delivery failures separately.
+
+For a quieter week, enable **Settings → Flexible mode**. You’ll get one alert per ordinary reminder. Financial reminders keep their usual alerts. Those days stay in your history but don’t affect your completion rate.
+
+## What you can schedule
+
+- **Meals** can have separate prep and eating times. Check ingredients and allergens before using a suggested recipe.
+- **Workouts** can include exercises, repetitions and rest times. One tap records the session.
+- **Sleep** pairs bedtime and wake-up reminders. Insights measures the time between confirmations, which can differ from time asleep.
+- **Bills and loans** open in Helm for review. Recording a payment in Moroccan dirhams (MAD) requires Android 11 or later and a screen lock. Helm never accesses your bank or moves money.
+
+[Task templates](docs/templates.png) · [Category reports](docs/insights.png) · [Payments and backups](docs/records.png)
 
 ## Privacy and reliability
 
-Helm requests no internet permission. Reminders, task history and meal suggestions work locally without an account. Optional sleep estimates rely on Google Play services and physical activity access. If you choose an online storage provider or email app, that provider handles your export.
+Helm stores your data locally, needs no account and requests no internet permission. Optional sleep estimates use Google Play services and physical activity access. If you share an encrypted backup or email a recovery key, your chosen provider handles it.
 
-Android permissions, battery restrictions and device settings can delay alerts. Keep an independent alarm for critical commitments. Check ingredient labels and allergies before preparing suggested meals.
+For late or missing alerts, check **Settings → Reminder access**. Android battery restrictions can still delay notifications. Keep an independent alarm for critical commitments.
 
 ## Moving from an earlier alpha
 
-**Keep your current app installed until you have verified the transfer.** Version 0.5.2 has a new Android application ID, `org.helm.alpha`. It installs alongside 0.5.1. Both apps can send reminders.
+**Keep 0.5.1 installed until you’ve checked your data in 0.5.2.** The new app ID, `org.helm.alpha`, lets both versions run side by side.
 
-1. In the old app, open **Settings → Backup and restore**. Save a verified backup outside the app and keep its password or recovery key separately.
-2. Install the new app and choose **Restore from backup** during setup. Select the original file. Keep its original filename. Restoring replaces tasks and history in the destination app.
-3. Check your tasks, history and any financial records. Only future reminders resume. Re-enter your settings, monthly plan and meal preferences, including allergies, before using suggestions.
-4. Review Android notification and alarm access. Turn off alerts in the old app to avoid duplicates. If you used weekly backups, stop the old schedule and choose a dedicated folder in the new app.
+1. **Back up 0.5.1.** Open **Settings → Backup and restore**. Save the encrypted file outside the app and wait for verification. Store the password or recovery key separately.
+2. **Install 0.5.2.** Choose **Restore from backup** during setup. Restoring replaces tasks and history in the new app. Only future reminders resume.
+3. **Check your tasks, history and payments.** Re-enter your monthly plan and preferences, especially allergies, before using meal suggestions.
+4. **Prevent duplicate alerts.** Check reminder access in 0.5.2, then disable alerts in 0.5.1. If you use weekly backups, stop the old schedule and choose a dedicated folder in the new app.
 
-New exports use `.helm`. Keep your original backup until the new installation has been checked. See [backup and recovery](docs/guide.md#backup-and-restore) for what is included.
+New backups use `.helm`. [What transfers and how to recover your data](docs/guide.md#backup-and-restore)
 
 ## Build and test
 
-Use JDK 17, Android SDK Platform 37.1 and Build Tools 37.0.0. Set `ANDROID_HOME` or put `sdk.dir` in `local.properties`. Android 8.0 or later is required to run the app.
+This alpha is distributed as source code. Install JDK 17, Android SDK Platform 37.1 and Build Tools 37.0.0. Set `ANDROID_HOME` or specify `sdk.dir` in `local.properties`.
+
+Run these commands from the repository root.
 
 ```sh
-./gradlew assembleDebug testDebugUnitTest lintDebug
+./gradlew assembleDebug
+./gradlew testDebugUnitTest lintDebug
 ```
 
-The first build downloads dependencies and the Android 15 runtime used by Robolectric. Find the debug APK in `app/build/outputs/apk/debug/`. Local debug keys differ between machines. In-place updates need the same application ID and signing key.
+The first command builds `app/build/outputs/apk/debug/app-debug.apk`. In-place updates require the same app ID and signing key. Debug keys usually differ between computers.
 
-Automated tests cover scheduling, corrections, Room migrations, encrypted backup imports, financial calculations and simulated screens. Screenshots use sample data. Check notification delivery, vibration, Android power management, biometric prompts and storage providers on a physical phone before relying on them.
+The second runs tests and Android lint. The first test run downloads the Android 15 runtime for Robolectric. Check notification delivery, vibration, battery restrictions, authentication and backup providers on a physical device.
+
+[First setup](docs/setup.png) · [Time picker](docs/controls.png) · [App screens and settings](docs/screens.png)
 
 ## Contributing
 
-Please use synthetic examples in issues and screenshots. Never attach a real backup, password, recovery key, personal schedule or financial record.
+Use sample data in issues and screenshots. Never share real backups, passwords, recovery keys, schedules or financial records.
 
-The original application source uses the [Apache License 2.0](LICENSE). See [licensing notes](LICENSING.md) for the font and third-party components.
+Helm’s source code is licensed under [Apache 2.0](LICENSE). See the [licensing notes](LICENSING.md) for brand assets, fonts and third-party components.
