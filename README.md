@@ -16,10 +16,10 @@ Set a daily reminder for an evening walk, then tap **Done** or **Skip** in the n
 
 **[Source ZIP](https://github.com/BUG-INCLUDED/helm/archive/refs/tags/v0.5.2-alpha.zip)** · [Build the APK](#build-and-test) · [User guide](docs/guide.md)
 
-<a href="docs/themes.png"><picture>
+<p align="center"><a href="docs/themes.png"><picture>
   <source media="(max-width: 600px)" srcset="docs/themes-mobile.png">
   <img src="docs/themes.png" width="900" alt="The same evening walk reminder in Carbon, Pitch Black (OLED), Graphite and Light.">
-</picture></a>
+</picture></a></p>
 
 ## What it does
 
@@ -34,24 +34,24 @@ Set a daily reminder for an evening walk, then tap **Done** or **Skip** in the n
 
 **Today, Tasks and Insights**
 
-<a href="docs/overview.png"><picture>
+<p align="center"><a href="docs/overview.png"><picture>
   <source media="(max-width: 600px)" srcset="docs/today.png">
   <img src="docs/overview.png" alt="An evening walk is due. Open the full view for scheduled tasks and four weeks of sample history.">
-</picture></a>
+</picture></a></p>
 
 **Setting up sleep, meals and workouts**
 
-<a href="docs/tasks.png"><picture>
+<p align="center"><a href="docs/tasks.png"><picture>
   <source media="(max-width: 600px)" srcset="docs/meal.png">
   <img src="docs/tasks.png" alt="Lunch at 12:30 with a separate prep reminder. Open the full view for bedtime and workout options.">
-</picture></a>
+</picture></a></p>
 
 **Sleep, fitness and finance reports**
 
-<a href="docs/reports.png"><picture>
+<p align="center"><a href="docs/reports.png"><picture>
   <source media="(max-width: 600px)" srcset="docs/sleep.png">
   <img src="docs/reports.png" alt="Time between bedtime and wake-up confirmations. Open the full view for workout history and a monthly balance.">
-</picture></a>
+</picture></a></p>
 
 All screenshots use sample data. [First setup](docs/setup.png) · [Time picker](docs/controls.png) · [All templates](docs/templates.png) · [Category reports](docs/insights.png) · [Payments and backups](docs/records.png) · [Settings](docs/screens.png)
 
