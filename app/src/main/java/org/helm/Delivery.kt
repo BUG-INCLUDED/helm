@@ -12,6 +12,10 @@ import java.util.concurrent.Executors
 
 @Dao
 interface Records {
+    @Upsert fun stageProfile(profile: PendingProfile)
+    @Query("SELECT * FROM PendingProfile WHERE id=1") fun pendingProfile(): PendingProfile?
+    @Query("DELETE FROM PendingProfile") fun clearPendingProfile()
+    @Query("SELECT EXISTS(SELECT 1 FROM PendingProfile)") fun restorePending(): Flow<Boolean>
     @Query("SELECT * FROM Routine ORDER BY rowid") fun allTasks(): List<Routine>
     @Query("SELECT * FROM Occurrence") fun allOccurrences(): List<Occurrence>
     @Query("DELETE FROM Occurrence") fun clearHistory()
@@ -45,7 +49,7 @@ interface Records {
 
 data class PaymentCount(val task:String, val total:Int)
 
-@Database(entities = [Routine::class, Occurrence::class], version = 7, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)])
+@Database(entities = [Routine::class, Occurrence::class, PendingProfile::class], version = 8, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)])
 abstract class Store : RoomDatabase() {
     abstract fun records(): Records
 }
@@ -59,19 +63,35 @@ class Alerts : BroadcastReceiver() {
         fun finish() { if(pending.decrementAndGet()==0) token.finish() }
         if(resumeSleep) SleepSignals.restart(context,::finish)
         val path = intent.data?.pathSegments
-        Delivery.run(context, ::finish) { db ->
-            if (path != null && path.size in 2..3) {
+        val grouped = intent.action == "dismiss-child"
+        fun respond() {
+            // Android gives no dismissal reason. Only infer a swipe when a sibling remains.
+            val individual = !grouped || runCatching {
+                val group = intent.getStringExtra("group") ?: return@runCatching false
+                val active = context.getSystemService(NotificationManager::class.java).activeNotifications
+                val children = active.filter { it.id == 1 && it.notification.group == group }
+                children.isNotEmpty() && children.none { it.tag == path?.joinToString("/") }
+            }.getOrDefault(false)
+            Delivery.run(context, ::finish) { db ->
+                if (!individual || path == null || path.size !in 2..3) return@run
+                val target = db.find(path[0], path[1].toLongOrNull() ?: return@run) ?: return@run
                 val outcome = when (intent.action) {
                     "done" -> Result.DONE
                     "skip" -> Result.SKIPPED
+                    "dismiss-child" -> {
+                        if (target.sent != intent.getIntExtra("attempt", -1)) return@run
+                        Result.SKIPPED
+                    }
                     else -> return@run
                 }
-                val target = db.find(path[0], path[1].toLongOrNull() ?: return@run) ?: return@run
                 if (target.key == path.joinToString("/") && target.sent > 0 && target.result == null) {
                     db.resolve(target, outcome, flexible = context.options().isFlexible())
                 }
             }
         }
+        // Let Android finish removing the whole batch before checking for siblings.
+        if (grouped) android.os.Handler(context.mainLooper).postDelayed({ respond() }, 600)
+        else respond()
     }
 }
 
@@ -90,9 +110,11 @@ object Delivery {
                 val store = database(c)
                 val db = store.records()
                 store.runInTransaction(Runnable {
+                    PortablePreferences.applyPending(c, db)
                     db.applyScheduleChanges(LocalDate.now())
                     change(db)
                 })
+                PortablePreferences.applyPending(c, db)
                 committed()
                 refresh(c, db)
             } catch (e: Exception) {
@@ -173,7 +195,10 @@ object Delivery {
                 if (o.flexible == null) o = o.copy(flexible = relaxed)
                 val group = if ((concurrent[due] ?: 0) > 1) "due/$due" else null
                 o = if (post(c,nm,r,o,group = group,quiet = !audible.add(due)))
-                    o.copy(sent=o.sent+1,last=now)
+                    o.copy(sent=o.sent+1,last=now).also {
+                        val expected = if (o.sent == 0) due else o.last + r.interval * MINUTE
+                        PostingLog.record(c, now, expected)
+                    }
                 else o.finish(if (o.sent == 0) Result.UNDELIVERED else Result.UNANSWERED,now)
                 if (group != null && o.result==null) {
                     postedGroups[group]=(postedGroups[group] ?: 0)+1
@@ -251,6 +276,10 @@ object Delivery {
         } else {
             if (!r.financial) card.addAction(action("done","Done")).addAction(action("skip","Skip"))
             if (group == null) card.setDeleteIntent(intent(c,"skip",o.key))
+            else card.setDeleteIntent(PendingIntent.getBroadcast(c, o.sent + 1,
+                Intent(c, Alerts::class.java).setAction("dismiss-child").setData("helm://alert/${o.key}".toUri())
+                    .putExtra("group",group).putExtra("attempt",o.sent + 1),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             val last = o.sent+1 >= r.attempts || (o.flexible == true && !r.financial)
             card.setTimeoutAfter((if(last) 30 else r.interval+30)*MINUTE)
         }

@@ -40,7 +40,7 @@ fun Records.resolve(expected: Occurrence, outcome: Result, flexible: Boolean,
 
 // Only undo the exact, unmodified Today action. A later correction or edit wins.
 internal fun Records.undoToday(before:Occurrence, after:Occurrence, routine:Routine):Boolean {
-    if (routine.financial || routine.deleted || before.result!=null || after.result==null ||
+    if (routine.financial || routine.deleted || (before.result!=null && before.result!=Result.UNANSWERED) || after.result==null ||
         before.key!=after.key || before.task!=routine.id || task(routine.id)!=routine ||
         find(after.task,after.day)!=after) return false
     store(before.copy(revision=java.util.UUID.randomUUID().toString()))

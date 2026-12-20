@@ -71,14 +71,33 @@ internal fun Result.display() = when(this) {
         return
     }
     val access=reminderAccess()
-    if(access!=AlertAccess.On) {
-        Row(Modifier.fillMaxWidth().background(subtle,shape).padding(12.dp),
-            verticalAlignment=Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(if(access==AlertAccess.AppOff) "Helm notifications are off" else "Reminder alerts are off",fontWeight=FontWeight.SemiBold)
-                Caption("Turn on alerts to get reminders. Your tasks are saved.")
+    val limitations=deliveryLimits()
+    if(access!=AlertAccess.On || limitations.any) {
+        val stacked=androidx.compose.ui.platform.LocalDensity.current.fontScale>1.25f
+        @Composable fun AccessMessage(modifier:Modifier) {
+            Column(modifier) {
+                Text(when(access) {
+                    AlertAccess.AppOff -> "Helm notifications are off"
+                    AlertAccess.ChannelOff -> "Reminder alerts are off"
+                    AlertAccess.On -> "Reminders may arrive late"
+                },fontWeight=FontWeight.SemiBold)
+                Caption(when {
+                    access!=AlertAccess.On -> "Turn on alerts to get reminders. Your tasks are saved."
+                    limitations.restricted -> "Android is restricting background activity."
+                    else -> "Check Alarms & reminders in Android settings."
+                })
             }
+        }
+        @Composable fun ReviewAccess() {
             TextButton({settings("Reminder access")}) { Text("Review access") }
+        }
+        val banner=Modifier.fillMaxWidth().background(subtle,shape).padding(12.dp)
+        if(stacked) Column(banner) {
+            AccessMessage(Modifier.fillMaxWidth())
+            ReviewAccess()
+        } else Row(banner,verticalAlignment=Alignment.CenterVertically) {
+            AccessMessage(Modifier.weight(1f))
+            ReviewAccess()
         }
         Spacer(Modifier.height(12.dp))
     }
@@ -154,9 +173,24 @@ internal fun Result.display() = when(this) {
     }
     if(earlier.isNotEmpty()) {
         Spacer(Modifier.height(8.dp))
-        GroupTitle("Earlier",earlier.size.toString()+if(expanded) "  −" else "  +") { expanded=!expanded }
-        if(expanded) for((r,o) in earlier)
-            ItemRow(display(r,o),o.result!!.display(),clock(o.minuteOf(r))) { select(o.key) }
+        val missed=earlier.count { it.second.result==Result.UNANSWERED }
+        val summary=if(missed>0) "$missed missed" else earlier.size.toString()
+        GroupTitle("Earlier",summary+if(expanded) "  −" else "  +",expanded) { expanded=!expanded }
+        if(expanded) for((r,o) in earlier.sortedBy { it.second.result!=Result.UNANSWERED }) {
+            val quick=o.result==Result.UNANSWERED && !r.financial
+            ItemRow(display(r,o),o.result!!.display(),clock(o.minuteOf(r)),divider=!quick) { select(o.key) }
+            if(quick) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.End) {
+                    TextButton({record(r,o,Result.DONE)}, Modifier.semantics {
+                        contentDescription="Mark ${display(r,o)} done"
+                    }) { Text("Done") }
+                    TextButton({record(r,o,Result.SKIPPED)}, Modifier.semantics {
+                        contentDescription="Skip ${display(r,o)}"
+                    }) { Text("Skip") }
+                }
+                HorizontalDivider()
+            }
+        }
     }
 }
 

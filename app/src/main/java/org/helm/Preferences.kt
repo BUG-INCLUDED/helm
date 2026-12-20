@@ -1,6 +1,5 @@
 package org.helm
 
-import android.app.AlarmManager
 import android.app.DatePickerDialog
 import android.app.NotificationManager
 import android.content.Context
@@ -102,7 +101,12 @@ internal fun chooseDate(c: Context, initial: LocalDate, min: LocalDate?=null,
         "Settings" -> {
             val access=reminderAccess()
             GroupTitle("Reminders")
-            ItemRow("Reminder access","Android notifications and alarms",if(access==AlertAccess.On) "On" else "Off") { navigate("Reminder access") }
+            val limits=deliveryLimits()
+            ItemRow("Reminder access","Android notifications and alarms",when {
+                access!=AlertAccess.On -> "Off"
+                limits.any -> "Review"
+                else -> "On"
+            }) { navigate("Reminder access") }
             ItemRow("Notifications",if(repeated) "$total alerts · $interval min apart" else "One alert") { navigate("Reminders") }
             Toggle("Flexible mode",flexible) { flexibleUntil(if(it) Long.MAX_VALUE else Long.MIN_VALUE) }
             GroupTitle("Preferences")
@@ -238,11 +242,8 @@ internal enum class AlertAccess { AppOff, ChannelOff, On }
 @Composable internal fun SystemAccess() {
     val c = LocalContext.current
     val access=reminderAccess()
-    var exact by remember { mutableStateOf(false) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        exact = Build.VERSION.SDK_INT < 31 || c.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-        onPauseOrDispose { }
-    }
+    val limits=deliveryLimits()
+    val exact=!limits.approximate
     Entry("App notifications",if(access==AlertAccess.AppOff) "Off" else "Allowed") {
         c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,c.packageName))
@@ -264,6 +265,7 @@ internal enum class AlertAccess { AppOff, ChannelOff, On }
         }
         if(!exact) Note("Android may delay alerts. Allow Alarms & reminders for more precise timing.")
     }
+    DeliveryDiagnostics(access,limits)
 }
 
 @Composable internal fun NumberOption(label:String, value:Int, limits:IntRange, suffix:String, save:(Int)->Unit) {

@@ -61,7 +61,7 @@ internal fun BackupScreen(restoreFirst:Boolean,onRestored:()->Unit) {
                         Archive.createKey(secret).use { key ->
                             if(slot!=null) Weekly.enable(c.applicationContext,slot,uri,key)
                             else {
-                                val sealed = key.seal(Archive.snapshot(Delivery.database(c)))
+                                val sealed = key.seal(Archive.snapshot(Delivery.database(c),c))
                                 checkNotNull(c.contentResolver.openOutputStream(uri,"wt")).use { it.write(sealed) }
                                 check(sealed.contentEquals(read()))
                             }
@@ -95,7 +95,7 @@ internal fun BackupScreen(restoreFirst:Boolean,onRestored:()->Unit) {
         destination?.let { transfer(uri,false,it) }
         destination=null
     }
-    Note("Backups include tasks, history, payments and check-ins. Settings, monthly plans and phone sleep estimates stay on this phone.")
+    Note("Backups include tasks, history, payments, plans and personal preferences. Device permissions and phone sleep estimates stay on this phone.")
     if (!restoring) Note("Save your password in a password manager. If you lose both the password and recovery key, you can’t restore this backup.")
     @Composable fun passwordField(label:String,field:TextFieldState) {
         OutlinedSecureTextField(field,Modifier.fillMaxWidth().padding(vertical=6.dp),
@@ -174,7 +174,7 @@ internal fun BackupScreen(restoreFirst:Boolean,onRestored:()->Unit) {
     if(preview!=null && access.locked) UnlockFinance()
     else preview?.let { data ->
         AlertDialog(onDismissRequest={preview=null},title={Text("Replace all tasks and history?")},
-            text={ Text("Schedules in backup · ${data.tasks.count { !it.deleted }}\nPast reminders · ${data.events.count { it.result!=null }}\n\nRestoring replaces your tasks and history. You’ll lose newer changes. Only future reminders will resume.") },
+            text={ Text("Schedules in backup · ${data.tasks.count { !it.deleted }}\nPast reminders · ${data.events.count { it.result!=null }}\n\n${if(data.preferences==null) "This older backup has no preferences. Review allergies before meal suggestions resume." else "Personal preferences and monthly plans will also be replaced."}\n\nYou’ll lose newer changes. Only future reminders will resume.") },
             dismissButton={ TextButton({preview=null}) {Text("Cancel")} },
             confirmButton={ TextButton({
                 preview=null
@@ -188,6 +188,7 @@ internal fun BackupScreen(restoreFirst:Boolean,onRestored:()->Unit) {
                     }
                 }) { db ->
                     data.replace(db,LocalDateTime.now())
+                    db.stageProfile(PendingProfile(payload=data.preferences))
                 }
             }) {Text("Replace and restore")} })
     }

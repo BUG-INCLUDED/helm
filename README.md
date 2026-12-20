@@ -7,7 +7,7 @@
 
 # Helm for Android
 
-[![Release 0.6.0-alpha](docs/brand/version.svg)](https://github.com/BUG-INCLUDED/helm/releases/tag/v0.6.0-alpha)
+[![Release 0.7.0-alpha](docs/brand/version.svg)](https://github.com/BUG-INCLUDED/helm/releases/tag/v0.7.0-alpha)
 [![Apache License 2.0](docs/brand/licence.svg)](LICENSE)
 
 Helm is a minimalist reminder app for everyday routines. Schedule a walk, a meal or a monthly bill. For most reminders, you can tap **Done** or **Skip** right in the notification.
@@ -16,7 +16,7 @@ Free and open source. Helm works offline without an account and keeps your data 
 
 > **Alpha software.** Features may change and you may encounter bugs. Back up your data before updating.
 
-**[Download Helm for Android](https://github.com/BUG-INCLUDED/helm/releases/download/v0.6.0-alpha/Helm-0.6.0-alpha.apk)**<br>APK · Android 8.0+ · [All releases](https://github.com/BUG-INCLUDED/helm/releases)
+**[Download Helm for Android](https://github.com/BUG-INCLUDED/helm/releases/download/v0.7.0-alpha/Helm-0.7.0-alpha.apk)**<br>APK · Android 8.0+ · [All releases](https://github.com/BUG-INCLUDED/helm/releases)
 
 <p align="center"><a href="docs/themes.png"><picture>
   <source media="(max-width: 600px)" srcset="docs/themes-mobile.png">
@@ -26,12 +26,13 @@ Free and open source. Helm works offline without an account and keeps your data 
 ## What it does
 
 - **Reminders** repeat on your schedule. Move one occurrence or turn on Flexible mode for fewer alerts while you’re away.
+- **Today** keeps unanswered reminders separate from skipped and undelivered ones. Open **Earlier** to mark a missed reminder **Done** or **Skip**.
 - **Sleep** pairs bedtime and wake-up reminders and shows the time between your confirmations.
 - **Nutrition** offers meal ideas based on your preferences, with separate alerts for preparation and eating.
 - **Fitness** suggests exercises, sets and rest times for your workouts.
 - **Finance** tracks bills, loans and monthly balances. Helm suggests a currency based on your phone’s region and keeps totals separate for each currency. Recording a payment requires Android 11 or later and a screen lock. Helm never moves money.
 - **Insights** shows how often you complete each routine and lets you correct past entries.
-- **Backups** save tasks, history and payments in an encrypted file, manually or every week.
+- **Encrypted backups** save tasks, history, payments, monthly plans and personal preferences, including allergies. Save a copy manually or schedule weekly backups.
 
 **Optional sleep estimates** use Google’s Sleep API. You’ll need up-to-date Google Play services and permission to access physical activity. No separate sleep app is required. Bedtime and wake-up reminders work without automatic estimates.
 
@@ -64,11 +65,13 @@ Screenshots use sample data. Tap a group to enlarge it.
 
 ### Download and install
 
-1. [Download the APK](https://github.com/BUG-INCLUDED/helm/releases/download/v0.6.0-alpha/Helm-0.6.0-alpha.apk) on a phone running Android 8.0 or later.
+1. [Download the APK](https://github.com/BUG-INCLUDED/helm/releases/download/v0.7.0-alpha/Helm-0.7.0-alpha.apk) on a phone running Android 8.0 or later.
 2. Open the file and choose **Install**. If Android asks, allow your browser or file manager to install apps. You can turn this permission off afterwards.
-3. Open Helm and follow the guided setup or skip straight to **Tasks**. Check **Settings → Reminder access** for notification and alarm permissions.
+3. Open Helm and follow the guided setup or skip straight to **Tasks**. In **Settings → Reminder access**, check permissions and send a test notification. You can also check for recent delays here.
 
-Already using a test build? [Check how to transfer your data](docs/guide.md#moving-from-an-earlier-alpha) before uninstalling anything.
+**Updating from a GitHub release?** Back up first, then install the new APK over Helm. Keep your previous backup. Files created with 0.7.0-alpha require that version or later to restore.
+
+Using a debug build or an older app ID? [Check how to transfer your data](docs/guide.md#moving-from-an-earlier-alpha) before uninstalling anything.
 
 <details>
 <summary><strong>Build from source</strong></summary>

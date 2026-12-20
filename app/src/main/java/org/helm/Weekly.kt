@@ -62,7 +62,7 @@ internal object Weekly {
 
     // Never enumerate/delete a user's folder. Only rotate URIs created by this installation.
     internal fun save(c:Context,tree:Uri,key:Archive.ExportKey):String {
-        val data=key.seal(Archive.snapshot(Delivery.database(c)))
+        val data=key.seal(Archive.snapshot(Delivery.database(c),c))
         val parent=DocumentsContract.buildDocumentUriUsingTree(tree,DocumentsContract.getTreeDocumentId(tree))
         val name="Helm-weekly-${System.currentTimeMillis()}-${UUID.randomUUID()}.helm"
         val cr=c.contentResolver

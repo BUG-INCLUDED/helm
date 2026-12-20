@@ -11,8 +11,8 @@ android {
         applicationId = 'org.helm.alpha'
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = '0.6.0-alpha'
+        versionCode = 13
+        versionName = '0.7.0-alpha'
     }
     testOptions { unitTests.includeAndroidResources = true }
     buildFeatures { compose = true; buildConfig = true }

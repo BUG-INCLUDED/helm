@@ -32,6 +32,9 @@ internal object ReminderFeedback {
             !(Build.VERSION.SDK_INT >= 30 && legacy.hasUserSetSound() && legacy.sound == null)
     }
 
+    fun restoreSound(context: Context, enabled: Boolean) =
+        preferences(context).commitRestore { it.putBoolean(SOUND_ON_REPEATS, enabled) }
+
     fun setSoundOnRepeats(context: Context, enabled: Boolean) {
         preferences(context).edit { putBoolean(SOUND_ON_REPEATS, enabled) }
     }

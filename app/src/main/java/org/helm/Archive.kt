@@ -10,8 +10,9 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.*
 
-data class Snapshot(val tasks:List<Routine>,val events:List<Occurrence>) {
+data class Snapshot(val tasks:List<Routine>,val events:List<Occurrence>,val preferences:ByteArray?=null) {
     fun validate() {
+        preferences?.let(PortablePreferences::decode)
         val ids=tasks.associateBy { it.id }
         require(ids.size==tasks.size)
         tasks.forEach { r ->
@@ -88,8 +89,10 @@ object Archive {
     private val previousLegacy=previousMagic+"-01".toByteArray()
     private val random=SecureRandom()
 
-    fun snapshot(store:Store):Snapshot = store.runInTransaction(Callable {
-        Snapshot(store.records().allTasks(),store.records().allOccurrences())
+    fun snapshot(store:Store, context:android.content.Context?=null):Snapshot = store.runInTransaction(Callable {
+        val db=store.records()
+        check(db.pendingProfile()==null)
+        Snapshot(db.allTasks(),db.allOccurrences(),context?.let(PortablePreferences::capture))
     })
 
     private fun key(password:CharArray,salt:ByteArray):SecretKeySpec {
@@ -136,7 +139,7 @@ object Archive {
         val kinds=data.tasks.withIndex().filter { it.value.activityType!=null }
         val checkIns=data.events.withIndex().filter { with(it.value) { income!=null || extraIncome!=null || cycleStart!=null } }
         val currencies=data.tasks.withIndex().filter { it.value.currency!=DEFAULT_CURRENCY }
-        val extended=kinds.isNotEmpty() || checkIns.isNotEmpty() || currencies.isNotEmpty()
+        val extended=data.preferences!=null || kinds.isNotEmpty() || checkIns.isNotEmpty() || currencies.isNotEmpty()
         if(extended || scheduled.isNotEmpty() || roles.isNotEmpty() || journal.isNotEmpty()) DataOutputStream(buffer).apply {
             writeInt(scheduled.size)
             scheduled.forEach { writeUTF(it.id); writeLong(checkNotNull(it.scheduledFor)) }
@@ -147,15 +150,16 @@ object Archive {
                 journal.forEach { writeInt(it.index); writeUTF(checkNotNull(it.value.sleepRole).name) }
             }
             if(extended) {
-                writeInt(if(currencies.isEmpty()) 6 else 7)
+                writeInt(if(data.preferences!=null) 8 else if(currencies.isEmpty()) 6 else 7)
                 writeInt(kinds.size)
                 kinds.forEach { writeInt(it.index); writeUTF(checkNotNull(it.value.activityType)) }
                 writeInt(checkIns.size)
                 checkIns.forEach { writeInt(it.index); opt(it.value.income); opt(it.value.extraIncome); opt(it.value.cycleStart) }
-                if(currencies.isNotEmpty()) {
+                if(data.preferences!=null || currencies.isNotEmpty()) {
                     writeInt(currencies.size)
                     currencies.forEach { writeInt(it.index); writeUTF(it.value.currency) }
                 }
+                data.preferences?.let { writeInt(it.size); write(it) }
             }
         }
         require(buffer.size()+128<=LIMIT)
@@ -274,9 +278,10 @@ object Archive {
                 val kinds=mutableMapOf<Int,String>()
                 val balances=mutableMapOf<Int,Occurrence>()
                 val currencies=mutableMapOf<Int,String>()
+                var preferences:ByteArray?=null
                 if(hasRoles && available()>0) {
                     val format=readInt()
-                    require(format in 6..7)
+                    require(format in 6..8)
                     repeat(readInt().also { require(it in 0..tasks.size) }) {
                         val i=readInt()
                         require(i in tasks.indices && kinds.put(i,readUTF())==null)
@@ -286,14 +291,17 @@ object Archive {
                         require(i in events.indices && i !in balances)
                         balances[i]=events[i].copy(income=opt(),extraIncome=opt(),cycleStart=opt())
                     }
-                    if(format==7) repeat(readInt().also { require(it in 1..tasks.size) }) {
+                    if(format>=7) repeat(readInt().also { require(it in 0..tasks.size) }) {
                         val i=readInt()
                         require(i in tasks.indices && currencies.put(i,readUTF())==null)
                     }
+                    if(format==8) preferences=ByteArray(readInt().also {
+                        require(it in 1..PortablePreferences.LIMIT && it<=available())
+                    }).also(::readFully)
                 }
                 require(available()==0)
                 Snapshot(tasks.mapIndexed { i,r -> r.copy(scheduledFor=queued[r.id],sleepRole=roles[i],activityType=kinds[i],currency=currencies[i] ?: DEFAULT_CURRENCY) },
-                    events.mapIndexed { i,o -> balances[i] ?: if(i in journal) o.copy(sleepRole=journal[i]) else o }).also { it.validate() }
+                    events.mapIndexed { i,o -> balances[i] ?: if(i in journal) o.copy(sleepRole=journal[i]) else o },preferences).also { it.validate() }
             }
         } finally { plain.fill(0) }
     }

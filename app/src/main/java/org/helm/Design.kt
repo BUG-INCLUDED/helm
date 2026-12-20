@@ -44,8 +44,10 @@ internal fun DateTimeFormatter.atMinute(minute:Int)=format(LocalTime.ofSecondOfD
     Text(text,modifier,fontSize=13.sp,lineHeight=18.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-@Composable internal fun GroupTitle(text:String,count:String="",click:(()->Unit)?=null) {
-    val action=if(click!=null) Modifier.clickable(onClick=click).heightIn(min=48.dp)
+@Composable internal fun GroupTitle(text:String,count:String="",expanded:Boolean?=null,click:(()->Unit)?=null) {
+    val action=if(click!=null) Modifier.clickable(onClick=click).heightIn(min=48.dp).semantics {
+        if(expanded!=null) stateDescription=if(expanded) "Expanded" else "Collapsed"
+    }
         else Modifier.padding(top=18.dp,bottom=5.dp)
     Row(Modifier.fillMaxWidth().then(action),verticalAlignment=Alignment.CenterVertically) {
         Text(text,Modifier.weight(1f).semantics { heading() },fontSize=15.sp,fontWeight=FontWeight.Bold)

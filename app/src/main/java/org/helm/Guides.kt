@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.*
 import java.time.format.TextStyle
 
@@ -242,6 +243,7 @@ internal fun SharedPreferences.mealProfile():MealProfile {
 @Composable internal fun MealPreferences() {
     val p=LocalContext.current.options()
     var profile by remember { mutableStateOf(p.mealProfile()) }
+    var review by remember { mutableStateOf(p.getBoolean(REVIEW_ALLERGIES,false)) }
     DisposableEffect(p) {
         val changed=SharedPreferences.OnSharedPreferenceChangeListener { _,_ -> profile=p.mealProfile() }
         p.registerOnSharedPreferenceChangeListener(changed)
@@ -270,6 +272,13 @@ internal fun SharedPreferences.mealProfile():MealProfile {
             } })
     }
     options("Allergies","allergies",allergens.keys.toList()+unlisted,profile.allergies)
+    if(review) {
+        Note("Your backup didn’t include allergy information. Check the list before resuming suggestions.")
+        Primary("I’ve checked my allergies") {
+            p.edit { remove(REVIEW_ALLERGIES) }
+            review=false
+        }
+    }
     Note("Check labels and ask about cross-contact. If you’re unsure or your allergy isn’t listed, choose “Another or uncertain allergy” to pause suggestions.")
     options("Dislikes","avoid",ingredients,profile.avoid)
     options("Favourites","likes",ingredients,profile.likes)
@@ -309,7 +318,27 @@ internal fun SharedPreferences.mealProfile():MealProfile {
 }
 
 @Composable internal fun MealIdea(o:Occurrence,r:Routine) {
-    val prefs=LocalContext.current.options()
+    val c=LocalContext.current
+    val prefs=c.options()
+    val pending by remember { Delivery.database(c).records().restorePending() }.collectAsStateWithLifecycle(null)
+    if(pending==null) return
+    if(pending==true) {
+        Note("Meal suggestions are paused while preferences are restored.")
+        return
+    }
+    var review by remember { mutableStateOf(prefs.getBoolean(REVIEW_ALLERGIES,false)) }
+    DisposableEffect(prefs) {
+        val listener=SharedPreferences.OnSharedPreferenceChangeListener { _,_ ->
+            review=prefs.getBoolean(REVIEW_ALLERGIES,false)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    if(review) {
+        Note("Check your allergies after restoring to resume meal suggestions.")
+        MealSettingsLink()
+        return
+    }
     val breakfast=when(r.activityType ?: titleKind(r.category,r.title)) {
         "Breakfast" -> true
         "Lunch","Dinner" -> false
