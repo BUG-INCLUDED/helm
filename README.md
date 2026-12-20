@@ -20,7 +20,7 @@ Free and open source. Helm works offline without an account and keeps your data 
 
 <p align="center"><a href="docs/themes.png"><picture>
   <source media="(max-width: 600px)" srcset="docs/themes-mobile.png">
-  <img src="docs/themes.png" width="900" alt="An evening walk reminder in Carbon, Pitch Black (OLED), Graphite and Light.">
+  <img src="docs/themes.png" width="900" alt="Wake up in Carbon, Lunch in Pitch Black (OLED), Gym in Graphite and Monthly check-in in Light.">
 </picture></a></p>
 
 ## What it does
@@ -40,25 +40,25 @@ Free and open source. Helm works offline without an account and keeps your data 
 **Daily overview** · Today, Tasks and Insights
 
 <p align="center"><a href="docs/overview.png"><picture>
-  <source media="(max-width: 600px)" srcset="docs/today.png">
-  <img src="docs/overview.png" alt="An evening walk is due in Today. Open the full view for Tasks and four weeks of sample history.">
+  <source media="(max-width: 600px)" srcset="docs/overview-mobile.png">
+  <img src="docs/overview.png" width="900" alt="An evening walk due today, tasks grouped by category and four weeks of activity.">
 </picture></a></p>
 
 **Everyday routines** · Sleep, Nutrition and Fitness
 
 <p align="center"><a href="docs/routines.png"><picture>
-  <source media="(max-width: 600px)" srcset="docs/dinner.png">
-  <img src="docs/routines.png" alt="A chickpea couscous recipe. Open the full view for a sleep summary and strength exercises.">
+  <source media="(max-width: 600px)" srcset="docs/routines-mobile.png">
+  <img src="docs/routines.png" width="900" alt="Full Sleep, Nutrition and Fitness screens showing paired nights, meal reminders and completed workouts.">
 </picture></a></p>
 
 **Finance and personal reminders** · Monthly bill, balance and Other
 
 <p align="center"><a href="docs/personal.png"><picture>
-  <source media="(max-width: 600px)" srcset="docs/other.png">
-  <img src="docs/personal.png" alt="An Other reminder to water plants every three days. Open the full view for a bill and monthly balance.">
+  <source media="(max-width: 600px)" srcset="docs/personal-mobile.png">
+  <img src="docs/personal.png" width="900" alt="An internet bill, a monthly balance with sample US dollar amounts and a reminder to water the plants.">
 </picture></a></p>
 
-Screenshots use sample data. Tap any preview to see the full group.
+Screenshots use sample data. Tap a group to enlarge it.
 
 ## Getting started
 
