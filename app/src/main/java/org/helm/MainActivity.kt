@@ -120,6 +120,7 @@ private fun Helm(notification: String?, handled: () -> Unit) {
     var settingsParent by rememberSaveable { mutableStateOf("Settings") }
     var setupRestore by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(taskList) {
+        if(taskList!=null) prefs.initializeCurrency(tasks,java.util.Locale.getDefault().country)
         if(taskList!=null && page=="Loading") {
             page=if(tasks.isEmpty() && !prefs.getBoolean("introduced",false)) "Guided setup" else "Today"
         }

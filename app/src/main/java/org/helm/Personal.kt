@@ -4,54 +4,59 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.*
 
-internal fun money(text:String,negative:Boolean=false):Long? {
-    val amount=text.trim().replace(',','.')
-    if(!amount.matches(Regex("""-?[0-9]{1,10}(\.[0-9]{1,2})?"""))) return null
-    return amount.toBigDecimal().movePointRight(2).longValueExact().takeIf { negative || it>=0 }
-}
-
 internal val Occurrence.position:Long? get() =
     if(balance!=null && borrowed!=null && result==Result.DONE) balance-borrowed else null
 
-internal fun monthlyBills(tasks:List<Routine>,confirmed:Map<String,Int>):Long =
-    tasks.filter { it.payment && !it.deleted && it.incomplete==null &&
+internal fun monthlyBills(tasks:List<Routine>,confirmed:Map<String,Int>,code:String=DEFAULT_CURRENCY):Long =
+    tasks.filter { it.currency==code && it.payment && !it.deleted && it.incomplete==null &&
         (it.installments==null || (confirmed[it.id]?:0)<it.installments) }.sumOf { it.amount?:0 }
 
-@Composable internal fun MonthlyPlan(tasks:List<Routine>) {
+@Composable internal fun MonthlyPlan(tasks:List<Routine>,showCurrency:Boolean=true) {
+    val prefs=LocalContext.current.options()
+    var code by remember { mutableStateOf(prefs.financeCurrency()) }
+    if(showCurrency) CurrencyPicker(code,"Default currency") {
+        code=it
+        prefs.edit { putString(FINANCE_CURRENCY,it) }
+    }
+    rememberSaveableStateHolder().SaveableStateProvider(code) { PlanFields(tasks,code) }
+}
+
+@Composable private fun PlanFields(tasks:List<Routine>,code:String) {
     val c=LocalContext.current
     val prefs=c.options()
     val db=Delivery.database(c).records()
     val counts by remember { db.paymentCounts() }.collectAsStateWithLifecycle(emptyList())
-    val bills=monthlyBills(tasks,counts.associate { it.task to it.total })
-    var income by rememberSaveable { mutableStateOf(prefs.getString("income","").orEmpty()) }
-    var fixed by rememberSaveable { mutableStateOf(prefs.getString("expenses","").orEmpty()) }
-    var target by rememberSaveable { mutableStateOf(prefs.getString("savings","").orEmpty()) }
+    val bills=monthlyBills(tasks,counts.associate { it.task to it.total },code)
+    var income by rememberSaveable { mutableStateOf(prefs.getString(planKey("income",code),"").orEmpty()) }
+    var fixed by rememberSaveable { mutableStateOf(prefs.getString(planKey("expenses",code),"").orEmpty()) }
+    var target by rememberSaveable { mutableStateOf(prefs.getString(planKey("savings",code),"").orEmpty()) }
     var status by remember { mutableStateOf("") }
-    Note("Plan your month in MAD. Helm already includes scheduled bills and loan instalments.")
+    Note("Includes scheduled bills and instalments in $code. Other currencies have separate plans.")
     NumericField(income,"Regular monthly income",true) { income=it;status="" }
     NumericField(fixed,"Other fixed expenses",true) { fixed=it;status="" }
     NumericField(target,"Savings target",true) { target=it;status="" }
-    val earnings=money(income)
-    val extra=money(fixed.ifBlank { "0" })
-    val savings=money(target.ifBlank { "0" })
+    val earnings=money(income,code=code)
+    val extra=money(fixed.ifBlank { "0" },code=code)
+    val savings=money(target.ifBlank { "0" },code=code)
     val clear=income.isBlank() && fixed.isBlank() && target.isBlank()
     val valid=earnings!=null && extra!=null && savings!=null
-    Entry("Monthly bills",bills.asMad(),false) {}
+    Entry("Monthly bills",bills.asAmount(code),false) {}
     if(earnings!=null && extra!=null && savings!=null)
-        Entry("Left to spend",(earnings-extra-savings-bills).asMad(),false){}
-    else if(!clear) Note("Enter your income. Use amounts of 0 or more with up to 2 decimal places.")
+        Entry("Left to spend",(earnings-extra-savings-bills).asAmount(code),false){}
+    else if(!clear) Note("Enter your income. Use amounts of 0 or more. ${precisionHint(code)}")
     Primary(if(clear) "Clear plan" else "Save plan",valid || clear) {
         confirmPayment(c,if(clear) "Clear monthly plan?" else "Save monthly plan",{status=it}) {
             prefs.edit {
-                putString("income",income)
-                putString("expenses",fixed)
-                putString("savings",target)
+                putString(planKey("income",code),income)
+                putString(planKey("expenses",code),fixed)
+                putString(planKey("savings",code),target)
             }
             status=if(clear) "Plan cleared." else "Plan saved on this phone."
         }

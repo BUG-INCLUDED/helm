@@ -88,7 +88,7 @@ internal fun Records.deletePermanently(expected:Routine) {
         clearPending(current.id)
         save(Routine(
             title=current.title,category=current.category,minute=current.minute,anchor=0L,
-            payment=true,id=current.id,deleted=true,family=current.family,incomplete=HISTORY_ONLY
+            payment=true,currency=current.currency,id=current.id,deleted=true,family=current.family,incomplete=HISTORY_ONLY
         ))
     } else {
         deleteTaskHistory(current.id)
@@ -123,6 +123,7 @@ fun Records.replaceSlots(old: List<Routine>, draft: Routine, minutes: List<Int>,
             save(boundary?.let { updated.copy(anchor=it.toEpochDay(),activeFrom=it.toEpochDay()) } ?: updated.activate(now))
             continue
         }
+        require(!prior.financial || prior.currency == draft.currency)
         snapshot(id,prior.minute,prior.title)
         val timingChanged = prior.incomplete != null || prior.minute != minute || prior.every != draft.every ||
             prior.weekdays != draft.weekdays || prior.monthDay != draft.monthDay
@@ -158,7 +159,8 @@ fun Records.replaceSlots(old: List<Routine>, draft: Routine, minutes: List<Int>,
 internal fun Records.scheduleChange(group:String,draft:Routine,minutes:List<Int>,date:LocalDate,
                                     today:LocalDate=LocalDate.now()) {
     require(date>today && minutes.isNotEmpty())
-    require(allTasks().any { it.group==group && !it.deleted && it.scheduledFor==null })
+    require(allTasks().any { it.group==group && !it.deleted && it.scheduledFor==null &&
+        (!it.financial || it.currency==draft.currency) })
     cancelChange(group)
     for(minute in minutes.distinct()) save(draft.copy(
         id=java.util.UUID.randomUUID().toString(),family=group,minute=minute,scheduledFor=date.toEpochDay()

@@ -29,7 +29,7 @@ internal data class Suggestion(val type:String, val label:String, val time:Int) 
         val day=if(isCheck) p.getInt("setup.day",0) else 0
         val count=previous?.attempts ?: if(p.getBoolean("repeat",true)) p.getInt("attempts",3) else 1
         return Routine(label,type,minute.coerceAtLeast(0),LocalDate.now().toEpochDay(),
-            activityType=titleKind(type,label),
+            activityType=titleKind(type,label),currency=if(isCheck) p.financeCurrency() else DEFAULT_CURRENCY,
             sleepRole=if(type=="Sleep") SleepRole.legacy(label) else null,
             monthDay=day,attempts=count,interval=previous?.interval?:p.getInt("interval",5),
             weekdays=if(type=="Fitness") p.getInt("setup.mask",21) else 0,
@@ -74,7 +74,7 @@ internal fun SharedPreferences.setupBills():List<Routine> =
         runCatching {
             val row=JSONObject(checkNotNull(getString(key,null)))
             Routine(row.getString("title"),"Finance",row.getInt("minute"),LocalDate.now().toEpochDay(),
-                monthDay=row.getInt("monthDay"),amount=row.getLong("amount"),payment=true,
+                currency=row.optString("currency",DEFAULT_CURRENCY),monthDay=row.getInt("monthDay"),amount=row.getLong("amount"),payment=true,
                 installments=row.optInt("installments").takeIf { it>0 },
                 principal=row.optLong("principal").takeIf { it>0 },
                 id=key.removePrefix(SETUP_BILL_PREFIX),attempts=row.getInt("attempts"),
@@ -85,7 +85,7 @@ internal fun SharedPreferences.setupBills():List<Routine> =
 internal fun SharedPreferences.stageSetupBill(bill:Routine) {
     val row=JSONObject().put("title",bill.title).put("minute",bill.minute)
         .put("monthDay",bill.monthDay).put("amount",bill.amount).put("installments",bill.installments)
-        .put("principal",bill.principal).put("attempts",bill.attempts).put("interval",bill.interval)
+        .put("currency",bill.currency).put("principal",bill.principal).put("attempts",bill.attempts).put("interval",bill.interval)
     edit { putString(SETUP_BILL_PREFIX+bill.id,row.toString()) }
 }
 
@@ -237,14 +237,16 @@ internal fun SharedPreferences.stageSetupBill(bill:Routine) {
                     Section("Bills and instalments")
                     if(access.locked) UnlockFinance() else {
                         var plan by rememberSaveable { mutableStateOf(false) }
-                        Entry("Regular income",p.getString("income","")?.takeIf { it.isNotBlank() }?.plus(" MAD")?:"Optional") { plan=true }
+                        val code=p.financeCurrency()
+                        CurrencyPicker(code) { p.edit { putString(FINANCE_CURRENCY,it) } }
+                        Entry("Regular income",p.getString(planKey("income",code),"")?.takeIf { it.isNotBlank() }?.plus(" $code")?:"Optional") { plan=true }
                         if(plan) AlertDialog(onDismissRequest={plan=false},title={Text("Monthly plan")},
-                            text={Column(Modifier.verticalScroll(rememberScrollState())) { MonthlyPlan(tasks) }},
+                            text={Column(Modifier.verticalScroll(rememberScrollState())) { MonthlyPlan(tasks+bills,showCurrency=false) }},
                             confirmButton={ TextButton({ plan=false }) { Text("Close") } })
                         for(bill in bills) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
                                 Box(Modifier.weight(1f)) {
-                                    Entry(bill.title,"Day ${bill.monthDay} · ${clock(bill.minute)}") { editingBill=bill.id }
+                                    Entry(bill.title,"${bill.currency} · Day ${bill.monthDay} · ${clock(bill.minute)}") { editingBill=bill.id }
                                 }
                                 TextButton({removeBill=bill.id}) { Text("Remove") }
                             }

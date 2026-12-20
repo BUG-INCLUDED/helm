@@ -16,6 +16,7 @@ data class Snapshot(val tasks:List<Routine>,val events:List<Occurrence>) {
         require(ids.size==tasks.size)
         tasks.forEach { r ->
             UUID.fromString(r.id)
+            require(r.currency == DEFAULT_CURRENCY || r.financial && validCurrency(r.currency))
             require(r.activityType==null || r.activityType in titleOptions[r.category].orEmpty())
             require(r.sleepRole==null || r.category=="Sleep")
             require(r.category in types && r.anchor in -1000000L..1000000L)
@@ -29,6 +30,10 @@ data class Snapshot(val tasks:List<Routine>,val events:List<Occurrence>) {
             if (r.checkIn) require(r.incomplete != null || r.monthDay > 0)
             if(r.historyOnly) require(r.deleted && r.payment && r.scheduledFor==null && r.amount==null)
             else if(r.payment && r.amount!=null) require(r.amount>0)
+        }
+        // A scheduled edit must never change the unit of an existing series.
+        tasks.filter { it.financial }.groupBy { it.group }.values.forEach { series ->
+            require(series.all { it.currency==series.first().currency })
         }
         val queued=tasks.filter { it.scheduledFor!=null }
         queued.groupBy { it.group }.forEach { (group,slots) ->
@@ -130,7 +135,8 @@ object Archive {
         val journal=data.events.withIndex().filter { it.value.sleepRole!=null }
         val kinds=data.tasks.withIndex().filter { it.value.activityType!=null }
         val checkIns=data.events.withIndex().filter { with(it.value) { income!=null || extraIncome!=null || cycleStart!=null } }
-        val extended=kinds.isNotEmpty() || checkIns.isNotEmpty()
+        val currencies=data.tasks.withIndex().filter { it.value.currency!=DEFAULT_CURRENCY }
+        val extended=kinds.isNotEmpty() || checkIns.isNotEmpty() || currencies.isNotEmpty()
         if(extended || scheduled.isNotEmpty() || roles.isNotEmpty() || journal.isNotEmpty()) DataOutputStream(buffer).apply {
             writeInt(scheduled.size)
             scheduled.forEach { writeUTF(it.id); writeLong(checkNotNull(it.scheduledFor)) }
@@ -141,11 +147,15 @@ object Archive {
                 journal.forEach { writeInt(it.index); writeUTF(checkNotNull(it.value.sleepRole).name) }
             }
             if(extended) {
-                writeInt(6)
+                writeInt(if(currencies.isEmpty()) 6 else 7)
                 writeInt(kinds.size)
                 kinds.forEach { writeInt(it.index); writeUTF(checkNotNull(it.value.activityType)) }
                 writeInt(checkIns.size)
                 checkIns.forEach { writeInt(it.index); opt(it.value.income); opt(it.value.extraIncome); opt(it.value.cycleStart) }
+                if(currencies.isNotEmpty()) {
+                    writeInt(currencies.size)
+                    currencies.forEach { writeInt(it.index); writeUTF(it.value.currency) }
+                }
             }
         }
         require(buffer.size()+128<=LIMIT)
@@ -263,8 +273,10 @@ object Archive {
                 val journal=if(hasRoles) readRoles(events.size) else emptyMap()
                 val kinds=mutableMapOf<Int,String>()
                 val balances=mutableMapOf<Int,Occurrence>()
+                val currencies=mutableMapOf<Int,String>()
                 if(hasRoles && available()>0) {
-                    require(readInt()==6)
+                    val format=readInt()
+                    require(format in 6..7)
                     repeat(readInt().also { require(it in 0..tasks.size) }) {
                         val i=readInt()
                         require(i in tasks.indices && kinds.put(i,readUTF())==null)
@@ -274,9 +286,13 @@ object Archive {
                         require(i in events.indices && i !in balances)
                         balances[i]=events[i].copy(income=opt(),extraIncome=opt(),cycleStart=opt())
                     }
+                    if(format==7) repeat(readInt().also { require(it in 1..tasks.size) }) {
+                        val i=readInt()
+                        require(i in tasks.indices && currencies.put(i,readUTF())==null)
+                    }
                 }
                 require(available()==0)
-                Snapshot(tasks.mapIndexed { i,r -> r.copy(scheduledFor=queued[r.id],sleepRole=roles[i],activityType=kinds[i]) },
+                Snapshot(tasks.mapIndexed { i,r -> r.copy(scheduledFor=queued[r.id],sleepRole=roles[i],activityType=kinds[i],currency=currencies[i] ?: DEFAULT_CURRENCY) },
                     events.mapIndexed { i,o -> balances[i] ?: if(i in journal) o.copy(sleepRole=journal[i]) else o }).also { it.validate() }
             }
         } finally { plain.fill(0) }

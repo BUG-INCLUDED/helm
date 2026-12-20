@@ -7,7 +7,7 @@
 
 # Helm for Android
 
-[![Release 0.5.2-alpha](docs/brand/version.svg)](https://github.com/BUG-INCLUDED/helm/releases/tag/v0.5.2-alpha)
+[![Release 0.6.0-alpha](docs/brand/version.svg)](https://github.com/BUG-INCLUDED/helm/releases/tag/v0.6.0-alpha)
 [![Apache License 2.0](docs/brand/licence.svg)](LICENSE)
 
 Helm is a minimalist reminder app for everyday routines. Schedule a walk, a meal or a monthly bill. For most reminders, you can tap **Done** or **Skip** right in the notification.
@@ -16,7 +16,7 @@ Free and open source. Helm works offline without an account and keeps your data 
 
 > **Alpha software.** Features may change and you may encounter bugs. Back up your data before updating.
 
-**[Download Helm for Android](https://github.com/BUG-INCLUDED/helm/releases/download/v0.5.2-alpha/Helm-0.5.2-alpha.apk)**<br>APK · Android 8.0+ · [All releases](https://github.com/BUG-INCLUDED/helm/releases)
+**[Download Helm for Android](https://github.com/BUG-INCLUDED/helm/releases/download/v0.6.0-alpha/Helm-0.6.0-alpha.apk)**<br>APK · Android 8.0+ · [All releases](https://github.com/BUG-INCLUDED/helm/releases)
 
 <p align="center"><a href="docs/themes.png"><picture>
   <source media="(max-width: 600px)" srcset="docs/themes-mobile.png">
@@ -29,7 +29,7 @@ Free and open source. Helm works offline without an account and keeps your data 
 - **Sleep** pairs bedtime and wake-up reminders and shows the time between your confirmations.
 - **Nutrition** offers meal ideas based on your preferences, with separate alerts for preparation and eating.
 - **Fitness** suggests exercises, sets and rest times for your workouts.
-- **Finance** tracks bills, loans and monthly balances in Moroccan dirhams. Recording a payment requires Android 11 or later and a screen lock. Helm never moves money.
+- **Finance** tracks bills, loans and monthly balances. Helm suggests a currency based on your phone’s region and keeps totals separate for each currency. Recording a payment requires Android 11 or later and a screen lock. Helm never moves money.
 - **Insights** shows how often you complete each routine and lets you correct past entries.
 - **Backups** save tasks, history and payments in an encrypted file, manually or every week.
 
@@ -64,7 +64,7 @@ Screenshots use sample data. Tap a group to enlarge it.
 
 ### Download and install
 
-1. [Download the APK](https://github.com/BUG-INCLUDED/helm/releases/download/v0.5.2-alpha/Helm-0.5.2-alpha.apk) on a phone running Android 8.0 or later.
+1. [Download the APK](https://github.com/BUG-INCLUDED/helm/releases/download/v0.6.0-alpha/Helm-0.6.0-alpha.apk) on a phone running Android 8.0 or later.
 2. Open the file and choose **Install**. If Android asks, allow your browser or file manager to install apps. You can turn this permission off afterwards.
 3. Open Helm and follow the guided setup or skip straight to **Tasks**. Check **Settings → Reminder access** for notification and alarm permissions.
 

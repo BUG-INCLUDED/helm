@@ -276,6 +276,7 @@ class DailyTest {
         val upgrade=Room.databaseBuilder(ctx,Store::class.java,name).allowMainThreadQueries().build()
         try {
             assertEquals(25000L,upgrade.records().active().single().amount)
+            assertEquals("MAD",upgrade.records().active().single().currency)
             assertEquals(720,upgrade.records().pending().single().movedMinute)
             assertEquals(2L,upgrade.records().pending().single().date)
         } finally { upgrade.close() }
@@ -366,7 +367,7 @@ class DailyTest {
     }
 
     @Test fun permanentBillDeletionAndBackupPreservePaymentAndInsightsHistory() {
-        val bill=base.copy(category="Finance",payment=true,monthDay=10,amount=12000,installments=2)
+        val bill=base.copy(category="Finance",payment=true,monthDay=10,amount=12000,installments=2,currency="USD")
         db.save(bill)
         val done=bill.newOccurrence(day).finish(Result.DONE,42L).copy(paidAmount=12000)
         val skipped=bill.newOccurrence(day-1).finish(Result.SKIPPED,32L)
@@ -378,6 +379,7 @@ class DailyTest {
         db.deletePermanently(retired)
         val archived=checkNotNull(db.task(bill.id))
         assertTrue(archived.historyOnly)
+        assertEquals("USD",archived.currency)
         assertNull(archived.amount)
         assertNull(archived.installments)
         db.restore(retired)

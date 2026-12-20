@@ -71,7 +71,7 @@ class PersonalTest {
         assertEquals(10000L,monthlyBills(records,mapOf(r.id to 2)))
         assertEquals(0L,monthlyBills(records,mapOf(r.id to 3)))
         val o=Occurrence("once",0,balance=money("400"),borrowed=money("600"),result=Result.DONE)
-        assertEquals("-200 MAD",o.position!!.asMad())
+        assertEquals("-200 MAD",o.position!!.asAmount("MAD"))
         assertNull(o.copy(result=Result.SKIPPED).position)
         assertEquals(-1005L,money("-10,05",true))
         assertNull(money("-10,05"))

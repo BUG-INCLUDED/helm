@@ -110,6 +110,7 @@ import java.time.format.*
     val chooseTime=rememberTimeChooser()
     val prefs=c.options()
     val existing=old.minByOrNull { it.minute }
+    var code by rememberSaveable { mutableStateOf(existing?.currency ?: prefs.financeCurrency()) }
     var category by rememberSaveable { mutableStateOf(initialCategory) }
     val defaults=existing ?: if(category==initialCategory) last else
         allTasks.filter { it.category==category }.maxByOrNull { it.changedAt ?: 0L }
@@ -122,7 +123,7 @@ import java.time.format.*
     var suggestions by rememberSaveable { mutableStateOf(existing?.category=="Nutrition" && existing.guide!=null) }
     var workout by rememberSaveable { mutableStateOf(existing?.category=="Fitness" && existing.guide!=null) }
     var goal by rememberSaveable { mutableStateOf(existing?.guide?.takeIf { it in goals }?:goals.first()) }
-    var principal by rememberSaveable { mutableStateOf(existing?.principal?.asMad()?.substringBefore(" ").orEmpty()) }
+    var principal by rememberSaveable { mutableStateOf(existing?.principal?.asInput(code).orEmpty()) }
     var installments by rememberSaveable { mutableStateOf(existing?.installments?.toString().orEmpty()) }
     val name=when(category) {
         "Sleep" -> "sleep reminder"
@@ -148,7 +149,7 @@ import java.time.format.*
     var mask by rememberSaveable { mutableIntStateOf(existing?.weekdays?:0) }
     var days by rememberSaveable { mutableStateOf(existing?.every?.takeIf { it>1 }?.toString()?:"2") }
     var monthDay by rememberSaveable { mutableIntStateOf(existing?.monthDay?:LocalDate.now().dayOfMonth) }
-    var amount by rememberSaveable { mutableStateOf(existing?.amount?.asMad()?.substringBefore(" ").orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf(existing?.amount?.asInput(code).orEmpty()) }
     var alertOverride by rememberSaveable { mutableStateOf<Boolean?>(null) }
     val alerts=alertOverride ?: defaults?.let { it.attempts>1 } ?: prefs.getBoolean("repeat",true)
     var more by rememberSaveable { mutableStateOf(false) }
@@ -158,7 +159,7 @@ import java.time.format.*
     val interval=intervalOverride ?: defaults?.interval ?: prefs.getInt("interval",5)
     var prep by rememberSaveable { mutableIntStateOf(existing?.prepMinutes?:0) }
     var duplicate by remember { mutableStateOf(false) }
-    val loanOK=(principal.isBlank() || paidMinorUnits(principal)!=null) &&
+    val loanOK=(principal.isBlank() || paidMinorUnits(principal,code)!=null) &&
         (installments.isBlank() || (installments.toIntOrNull()?:0) in 1..1200)
     var start by rememberSaveable { mutableLongStateOf(scheduledDay?:LocalDate.now().plusDays(1).toEpochDay()) }
     val effective=LocalDate.ofEpochDay(start)
@@ -168,7 +169,7 @@ import java.time.format.*
         times.isEmpty() -> "Choose a reminder time."
         finance && times.size>1 -> "Choose just one time for this financial reminder."
         finance && monthDay==0 -> "Choose a day of the month."
-        bill && paidMinorUnits(amount)==null -> "Enter an amount above 0 MAD, with up to 2 decimal places."
+        bill && paidMinorUnits(amount,code)==null -> "Enter an amount above 0. ${precisionHint(code)}"
         bill && !loanOK -> "Open More and check the loan amount and instalments."
         !finance && mode==1 && mask==0 -> "Select at least one day of the week."
         !finance && mode==2 && (days.toIntOrNull()?:0) !in 2..9999 -> "Enter a number of days from 2 to 9,999."
@@ -182,7 +183,8 @@ import java.time.format.*
         val draft=Routine(finalTitle,category,times.first(),LocalDate.now().toEpochDay(),
             every=if(!finance && mode==2) days.toInt() else 1,weekdays=if(!finance && mode==1) mask else 0,
             attempts=if(alerts) count else 1,interval=interval,
-            monthDay=if(finance) monthDay else 0,payment=bill,amount=if(bill) paidMinorUnits(amount) else null,
+            currency=if(finance) code else DEFAULT_CURRENCY,
+            monthDay=if(finance) monthDay else 0,payment=bill,amount=if(bill) paidMinorUnits(amount,code) else null,
             prepMinutes=prep.takeIf { category=="Nutrition" && it>0 },
             sleepRole=role.takeIf { sleep },
             activityType=titleKind(category,finalTitle) ?: kind?.takeIf { it in titleOptions[category].orEmpty() },
@@ -191,7 +193,7 @@ import java.time.format.*
                 category=="Nutrition" && suggestions -> "Meal"
                 else -> null
             },
-            principal=if(bill) paidMinorUnits(principal) else null,
+            principal=if(bill) paidMinorUnits(principal,code) else null,
             installments=if(bill) installments.toIntOrNull() else null)
         save(draft,times.toList(),again,effective.takeIf { editingChange })
     }
@@ -240,7 +242,9 @@ import java.time.format.*
                 role=SleepRole.entries.first { it.label==option }
             }
             if(checkIn) Note("Once a month, record your balance and short-term debt. Income is optional.")
-            if(bill) NumericField(amount,"Amount (MAD)",true) { amount=it }
+            if(finance && existing==null) CurrencyPicker(code) { code=it }
+            if(checkIn && existing!=null) Note("Currency · $code")
+            if(bill) NumericField(amount,"Amount ($code)",true) { amount=it }
             val timeLabel=when(category) {
                 "Sleep" -> if(role==SleepRole.WAKE) "Wake-up time" else "Bedtime"
                 "Nutrition" -> "Meal time"
@@ -309,7 +313,7 @@ import java.time.format.*
             Entry(if(bill) "More" else "Schedule options",if(more) "−" else "+") { more=!more }
             if(more) {
                 if(bill) {
-                    NumericField(principal,"Original loan amount (MAD, optional)",true) { principal=it }
+                    NumericField(principal,"Original loan amount ($code, optional)",true) { principal=it }
                     NumericField(installments,"Total instalments (optional)") { installments=it }
                     Note(if(loanOK) "Set a total to stop reminders after the last recorded instalment." else "If entered, the loan amount must be above 0 and instalments must be between 1 and 1,200.")
                 }

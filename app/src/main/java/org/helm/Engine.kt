@@ -40,7 +40,8 @@ data class Routine(
     val principal: Long? = null,
     val scheduledFor: Long? = null,
     val sleepRole: SleepRole? = null,
-    val activityType: String? = null
+    val activityType: String? = null,
+    @ColumnInfo(defaultValue = "'MAD'") val currency: String = DEFAULT_CURRENCY
 ) {
     init {
         require(minute in 0..1439 && every > 0 && interval > 0 && attempts > 0)
@@ -158,9 +159,3 @@ fun Routine.activate(now: LocalDateTime, previous: Routine? = null): Routine {
     return copy(anchor = if (sameCycle) previous.anchor else from.toEpochDay(),
         activeFrom = from.toEpochDay(), deleted = false, retiredAt = null)
 }
-
-fun paidMinorUnits(text: String): Long? = text.trim().replace(',', '.')
-    .takeIf { it.matches(Regex("""[0-9]{1,10}(\.[0-9]{1,2})?""")) }
-    ?.toBigDecimal()?.movePointRight(2)?.longValueExact()?.takeIf { it > 0 }
-
-fun Long.asMad() = java.math.BigDecimal.valueOf(this, 2).stripTrailingZeros().toPlainString() + " MAD"

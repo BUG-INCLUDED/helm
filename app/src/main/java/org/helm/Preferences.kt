@@ -118,7 +118,7 @@ internal fun chooseDate(c: Context, initial: LocalDate, min: LocalDate?=null,
         "Routine preferences" -> {
             ItemRow("Meal preferences","Diet, allergies and suggestions") { navigate("Meal preferences") }
             ItemRow("Sleep estimates","Use your phone to estimate sleep") { navigate("Sleep estimates") }
-            if(Build.VERSION.SDK_INT>=30) ItemRow("Monthly plan","Income, expenses and savings") { navigate("Monthly plan") }
+            if(Build.VERSION.SDK_INT>=30) ItemRow("Monthly plan","Currency, income, expenses and savings") { navigate("Monthly plan") }
             Note("To set a fitness goal, open a workout in Tasks.")
         }
         "Reminder access" -> SystemAccess()

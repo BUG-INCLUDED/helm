@@ -38,6 +38,7 @@ class ReviewTest {
             Routine("Evening walk","Fitness",1110,day-60),
             Routine("Read","Other",1200,day-60),
             Routine("Call family","Other",900,day-60),
+            Routine("Subscription","Finance",540,day-60,monthDay=5,payment=true,amount=4900,currency="USD"),
             Routine("Rent","Finance",600,day-60,monthDay=2,payment=true,amount=300000),
             Routine("Internet","Finance",600,day-60,monthDay=5,payment=true,amount=40000),
             check)
@@ -100,6 +101,8 @@ class ReviewTest {
                 render("report-"+cat)
                 if(cat=="Finance") {
                     Assert.assertTrue(contains("−200 MAD") || contains("-200 MAD"))
+                    Assert.assertTrue(contains("Currency · MAD"))
+                    Assert.assertTrue(contains("3400 MAD"))
                     Assert.assertTrue(contains("40%"))
                     locked=true
                     androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()

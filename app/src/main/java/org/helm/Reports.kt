@@ -45,6 +45,11 @@ internal data class OutcomeCount(val done:Int,val total:Int) {
 internal fun List<Occurrence>.countDone()=OutcomeCount(count { it.result==Result.DONE },size)
 
 internal class ReportData(val byId:Map<String,Routine>,val rows:List<Occurrence>,val locked:Boolean) {
+    fun forCurrency(code:String):ReportData {
+        val accounts=byId.filterValues { it.financial && it.currency==code }
+        return ReportData(accounts,rows.filter { it.task in accounts },locked)
+    }
+
     fun inRange(start:Long,end:Long,category:String="",group:String="")=rows.filter { o ->
         val r=byId[o.task] ?: return@filter false
         o.date in start..end && o.result!=null && !(r.financial && locked) &&

@@ -87,7 +87,12 @@ import java.time.format.DateTimeFormatter
     val routines=remember(tasks,locked) { tasks.filter { (!locked || !it.financial) && (it.incomplete==null || it.historyOnly) }
         .sortedBy { it.deleted }.distinctBy { it.group }.sortedBy { it.title } }
     val chosen=routines.find { it.group==group }
-    val checkDay=routines.filter { it.checkIn && !it.deleted && it.monthDay>0 }
+    val currencies=remember(routines) { routines.filter { it.financial }.map { it.currency }.distinct().sorted() }
+    val preferred=LocalContext.current.options().financeCurrency()
+    var selectedCode by rememberSaveable { mutableStateOf("") }
+    val code=chosen?.currency ?: selectedCode.takeIf { it in currencies } ?: preferred.takeIf { it in currencies }
+        ?: currencies.firstOrNull() ?: preferred
+    val checkDay=routines.filter { it.currency==code && it.checkIn && !it.deleted && it.monthDay>0 }
         .maxByOrNull { it.changedAt?:0L }?.monthDay
     val finance=category=="Finance"
     val useCycle=finance && cycle && checkDay!=null
@@ -100,7 +105,12 @@ import java.time.format.DateTimeFormatter
     val before=if(useCycle) cycleEndingBy(today,checkDay,offset+1).start else start-size
     val data=key(before,end) {
         val rows by remember { db.history(before-40,end+31) }.collectAsStateWithLifecycle(null)
-        remember(byId,rows,locked) { rows?.let { ReportData(byId,it,locked) } }
+        remember(byId,rows,locked,finance,code) {
+            rows?.let {
+                val report=ReportData(byId,it,locked)
+                if(finance) report.forCurrency(code) else report
+            }
+        }
     }
     val currentYear=LocalDate.ofEpochDay(today).year
     fun date(d:Long):String {
@@ -155,7 +165,7 @@ import java.time.format.DateTimeFormatter
                 }
                 if(routines.isNotEmpty()) HorizontalDivider()
                 routines.filter { category.isEmpty() || it.category==category }.forEach { r ->
-                    DropdownMenuItem(text={Text(r.title+if(r.deleted) " · Deleted" else "")},
+                    DropdownMenuItem(text={Text(r.title+(if(r.financial && currencies.size>1) " · ${r.currency}" else "")+if(r.deleted) " · Deleted" else "")},
                         onClick={select(r.category,r.group);close()})
                 }
             }
@@ -170,6 +180,19 @@ import java.time.format.DateTimeFormatter
         GroupTitle("Financial details are locked")
         UnlockFinance()
         return
+    }
+    if(finance && group.isEmpty() && currencies.size>1) {
+        Spacer(Modifier.height(8.dp))
+        ReportMenu("Currency · $code",Modifier.fillMaxWidth()) { close ->
+            currencies.forEach { option ->
+                DropdownMenuItem(text={Text(option)},onClick={
+                    selectedCode=option
+                    offset=0
+                    correction=""
+                    close()
+                })
+            }
+        }
     }
     if(data==null) { LinearProgressIndicator(Modifier.fillMaxWidth());return }
     val included=data.inRange(start,end,category,group)
@@ -210,7 +233,7 @@ import java.time.format.DateTimeFormatter
     val isFitness=category=="Fitness" && !single
     if(!history) {
         when {
-            finance && !single -> FinanceReport(data,window,useCycle,::date,{ correction=it }) { openHistory() }
+            finance && !single -> FinanceReport(data,code,window,useCycle,::date,{ correction=it }) { openHistory() }
             isSleep -> {
                 val pairs=nights(data.rows,byId)
                 val current=pairs.filter { it.wakeDay in start..end }
@@ -282,7 +305,7 @@ import java.time.format.DateTimeFormatter
                     }
                 } else {
                     if(category=="Fitness") Figure("Sessions per week",String.format(locale,"%.1f",count.done*7.0/size))
-                    if(chosen?.payment==true) Figure("Recorded payments",included.sumOf { it.paidAmount?:0L }.asMad())
+                    if(chosen?.payment==true) Figure("Recorded payments",included.sumOf { it.paidAmount?:0L }.asAmount(code))
                 }
             }
         }
@@ -324,7 +347,7 @@ import java.time.format.DateTimeFormatter
     }
 }
 
-@Composable private fun FinanceReport(data:ReportData,window:Cycle,cycle:Boolean,date:(Long)->String,
+@Composable private fun FinanceReport(data:ReportData,code:String,window:Cycle,cycle:Boolean,date:(Long)->String,
                                      correct:(String)->Unit,history:()->Unit) {
     val events=data.inRange(window.start,window.end,"Finance")
     // Use the scheduled cycle for a moved check-in. Never apply the current plan to an old balance.
@@ -342,11 +365,11 @@ import java.time.format.DateTimeFormatter
         val note=when {
             change==null -> "Bank balance minus short-term debt."
             change==0L -> "Unchanged since "+date(previous.date)
-            else -> kotlin.math.abs(change).asMad()+(if(change>0) " higher" else " lower")+" than "+date(previous.date)
+            else -> kotlin.math.abs(change).asAmount(code)+(if(change>0) " higher" else " lower")+" than "+date(previous.date)
         }
-        Metric("Adjusted balance on "+date(latest.date),cash.asMad(),note)
+        Metric("Adjusted balance on "+date(latest.date),cash.asAmount(code),note)
         fun amount(old:Long?,now:Long?):String =
-            (old?.let { it.asMad().removeSuffix(" MAD")+" → " }?:"")+(now?.asMad()?:"—")
+            (old?.let { it.asAmount(code).removeSuffix(" $code")+" → " }?:"")+(now?.asAmount(code)?:"—")
         Breakdown(if(previous==null) "Balance" else "Previous → current") {
             Figure("Bank balance",amount(previous?.balance,latest.balance))
             HorizontalDivider()
@@ -360,16 +383,16 @@ import java.time.format.DateTimeFormatter
         shareOfIncome(payments.sum(),latest.received) else null
     Breakdown("Bills and instalments") {
         Figure(if(payments.size==1) "1 payment recorded" else "${payments.size} payments recorded",
-            payments.sum().asMad(),action=history)
+            payments.sum().asAmount(code),action=history)
         if(share!=null) {
             HorizontalDivider()
             Figure("Share of income",share)
         }
     }
-    if(share!=null) Caption("Based on "+latest?.received?.asMad()+" received this cycle.",Modifier.padding(top=8.dp))
+    if(share!=null) Caption("Based on "+latest?.received?.asAmount(code)+" received this cycle.",Modifier.padding(top=8.dp))
     if(monthly.size>1) {
         GroupTitle("Check-ins")
-        monthly.forEach { o -> Figure(date(o.date),o.position?.asMad()?:o.result!!.display()) { correct(o.key) } }
+        monthly.forEach { o -> Figure(date(o.date),o.position?.asAmount(code)?:o.result!!.display()) { correct(o.key) } }
     } else if(latest!=null) ReportLink(if(cash==null) "Add balance" else "Review check-in") { correct(latest.key) }
     else if(data.byId.values.none { it.checkIn && !it.deleted && it.incomplete==null && !it.historyOnly }) {
         Caption("Add a monthly check-in under Tasks to track balances.",Modifier.padding(top=8.dp))

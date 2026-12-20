@@ -96,7 +96,7 @@ internal fun Result.display() = when(this) {
                 Text(display(r,o),Modifier.padding(top=8.dp,bottom=4.dp),fontSize=27.sp,lineHeight=31.sp,
                     letterSpacing=(-.6).sp,fontWeight=FontWeight.Bold)
                 val meta=listOfNotNull(r.category,r.frequency(locale),if(o.movedDay!=null) "Rescheduled" else null,
-                    if(r.payment && !locked) r.amount?.asMad() else null).joinToString(" · ")
+                    if(r.payment && !locked) r.amount?.asAmount(r.currency) else null).joinToString(" · ")
                 Text(meta,fontSize=13.sp,lineHeight=18.sp,color=colors.onPrimary.copy(alpha=.85f))
                 Spacer(Modifier.height(16.dp))
                 val main=ButtonDefaults.buttonColors(containerColor=colors.onPrimary,contentColor=colors.primary)
@@ -180,8 +180,9 @@ internal fun Result.display() = when(this) {
     val chooseTime=rememberTimeChooser()
     val day=LocalDate.ofEpochDay(o.date)
     val fmt=DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(LocalLocale.current.platformLocale)
+    val code=r.currency
     val initial=o.paidAmount?:r.amount
-    var amount by rememberSaveable { mutableStateOf(initial?.asMad()?.substringBefore(" ").orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf(initial?.asInput(code).orEmpty()) }
     var error by remember { mutableStateOf("") }
     var confirmErase by rememberSaveable(o.key) { mutableStateOf(false) }
     var erasing by remember { mutableStateOf(false) }
@@ -201,12 +202,12 @@ internal fun Result.display() = when(this) {
             }) { it.erasePayment(o) }
         }
     }
-    var balance by rememberSaveable { mutableStateOf(o.balance?.asMad()?.substringBefore(" ").orEmpty()) }
-    var borrowed by rememberSaveable { mutableStateOf(o.borrowed?.asMad()?.substringBefore(" ")?:"0") }
-    val plan=remember(o.key) { if(r.checkIn) c.options().getString("income","").orEmpty() else "" }
+    var balance by rememberSaveable { mutableStateOf(o.balance?.asInput(code).orEmpty()) }
+    var borrowed by rememberSaveable { mutableStateOf(o.borrowed?.asInput(code)?:"0") }
+    val plan=remember(o.key) { if(r.checkIn) c.options().getString(planKey("income",code),"").orEmpty() else "" }
     var income by rememberSaveable(o.key) { mutableStateOf(
-        o.income?.asMad()?.substringBefore(" ") ?: if(o.result==null) plan else "") }
-    var extra by rememberSaveable(o.key) { mutableStateOf(o.extraIncome?.asMad()?.substringBefore(" ").orEmpty()) }
+        o.income?.asInput(code) ?: if(o.result==null) plan else "") }
+    var extra by rememberSaveable(o.key) { mutableStateOf(o.extraIncome?.asInput(code).orEmpty()) }
     var addExtra by rememberSaveable(o.key) { mutableStateOf(o.extraIncome!=null) }
     var updatePlan by rememberSaveable(o.key) { mutableStateOf(false) }
     var future by rememberSaveable { mutableStateOf(false) }
@@ -214,17 +215,17 @@ internal fun Result.display() = when(this) {
     val zone=ZoneId.systemDefault()
     val resolvedAt=corrected?:o.resolved?.takeIf { o.result==Result.DONE }
     fun applyResult(result:Result) {
-        val current=money(balance,true)
-        val owed=money(borrowed)
+        val current=money(balance,true,code)
+        val owed=money(borrowed,code=code)
         if(r.checkIn && result==Result.DONE && (current==null || owed==null)) {
             error="Enter your balance and short-term debt. If you owe nothing, enter 0 for debt."
             return
         }
-        val regular=money(income)
-        val additional=money(extra)
+        val regular=money(income,code=code)
+        val additional=money(extra,code=code)
         if(r.checkIn && result==Result.DONE) {
             if(income.isNotBlank() && regular==null || extra.isNotBlank() && additional==null) {
-                error="Enter income of 0 or more, with up to 2 decimal places."
+                error="Enter income of 0 or more. ${precisionHint(code)}"
                 return
             }
             if(additional!=null && regular==null) {
@@ -232,20 +233,20 @@ internal fun Result.display() = when(this) {
                 return
             }
         }
-        val value=paidMinorUnits(amount)
+        val value=paidMinorUnits(amount,code)
         if(r.payment && result==Result.DONE && value==null) {
-            error="Enter a payment above 0 MAD, with up to 2 decimal places."
+            error="Enter a payment above 0. ${precisionHint(code)}"
             return
         }
         fun commit() {
             val at=if(result==Result.DONE) resolvedAt?:System.currentTimeMillis() else System.currentTimeMillis()
             if(r.checkIn) {
-                val savePlan=result==Result.DONE && updatePlan && regular!=null && regular!=money(plan)
+                val savePlan=result==Result.DONE && updatePlan && regular!=null && regular!=money(plan,code=code)
                 var saved=false
                 val main=Handler(Looper.getMainLooper())
                 erasing=true
                 Delivery.run(c,committed={
-                    if(savePlan) c.options().edit { putString("income",regular.asMad().substringBefore(" ")) }
+                    if(savePlan) c.options().edit { putString(planKey("income",code),regular.asInput(code)) }
                     saved=true
                 },finished={
                     main.post {
@@ -264,14 +265,14 @@ internal fun Result.display() = when(this) {
         }
         if(!r.financial || (result==Result.SKIPPED && o.result!=Result.DONE)) commit()
         else if(r.checkIn) confirmPayment(c,if(result==Result.DONE) "Save check-in" else "Clear amounts and mark this cycle skipped?",{error=it},::commit)
-        else confirmPayment(c, if(result==Result.DONE) "Record "+value!!.asMad() else if(o.paidAmount!=null) "Mark skipped and remove the recorded amount?" else "Mark payment as skipped?",
+        else confirmPayment(c, if(result==Result.DONE) "Record "+value!!.asAmount(code) else if(o.paidAmount!=null) "Mark skipped and remove the recorded amount?" else "Mark payment as skipped?",
             { error=it },::commit)
     }
     if(confirmErase && o.paidAmount!=null) {
         AlertDialog(
             onDismissRequest={confirmErase=false},
             title={Text("Remove this amount?")},
-            text={Text("Helm will remove ${o.paidAmount.asMad()} from your totals. The payment will still count as done. Your schedule won’t change. Older backups may still include the amount.")},
+            text={Text("Helm will remove ${o.paidAmount.asAmount(code)} from your totals. The payment will still count as done. Your schedule won’t change. Older backups may still include the amount.")},
             confirmButton={TextButton({
                 confirmErase=false
                 erasePayment()
@@ -290,33 +291,33 @@ internal fun Result.display() = when(this) {
                 val start=LocalDate.ofEpochDay(o.cycleStart ?: cycleStartFor(o.day,r.monthDay))
                 Caption("Cycle · "+start.format(fmt)+" – "+LocalDate.ofEpochDay(o.day).format(fmt))
                 GroupTitle("Income received")
-                NumericField(income,"Regular income (MAD)",true) { income=it }
+                NumericField(income,"Regular income ($code)",true) { income=it }
                 if(income.isBlank()) Caption("Leave blank if unknown. Enter 0 if you received none.")
-                else if(money(income)!=null && money(income)!=money(plan))
+                else if(money(income,code=code)!=null && money(income,code=code)!=money(plan,code=code))
                     Toggle("Update regular income in my plan",updatePlan) { updatePlan=it }
                 else if(income==plan && o.result==null) Caption("From your monthly plan")
                 if(!addExtra) TextButton({addExtra=true}) { Text("+ Add extra income") }
                 else {
-                    NumericField(extra,"Extra income this cycle (MAD)",true) { extra=it }
+                    NumericField(extra,"Extra income this cycle ($code)",true) { extra=it }
                     TextButton({extra="";addExtra=false}) { Text("Remove extra income") }
-                    val regular=money(income)
-                    val other=money(extra)
-                    if(regular!=null && other!=null) Entry("Total income",(regular+other).asMad(),false) {}
+                    val regular=money(income,code=code)
+                    val other=money(extra,code=code)
+                    if(regular!=null && other!=null) Entry("Total income",(regular+other).asAmount(code),false) {}
                 }
                 Section("Current balance")
-                NumericField(balance,"Bank balance (MAD)",true,signed=true) { balance=it }
-                NumericField(borrowed,"Short-term debt (MAD)",true) { borrowed=it }
-                val cash=money(balance,true)
-                val owed=money(borrowed)
-                if(cash!=null && owed!=null) Entry("Adjusted balance",(cash-owed).asMad(),false) {}
+                NumericField(balance,"Bank balance ($code)",true,signed=true) { balance=it }
+                NumericField(borrowed,"Short-term debt ($code)",true) { borrowed=it }
+                val cash=money(balance,true,code)
+                val owed=money(borrowed,code=code)
+                if(cash!=null && owed!=null) Entry("Adjusted balance",(cash-owed).asAmount(code),false) {}
                 Caption("Leave out long-term loans. Helm won’t subtract recorded bills again.")
             }
             if(r.historyOnly) {
                 Note("This schedule was deleted permanently.")
-                o.paidAmount?.let { Entry("Recorded payment",it.asMad(),false) {} }
+                o.paidAmount?.let { Entry("Recorded payment",it.asAmount(code),false) {} }
             } else if(r.payment) {
-                NumericField(amount,"Amount paid (MAD)",true) { amount=it }
-                if(!r.deleted && paidMinorUnits(amount)!=r.amount)
+                NumericField(amount,"Amount paid ($code)",true) { amount=it }
+                if(!r.deleted && paidMinorUnits(amount,code)!=r.amount)
                     Toggle("Use this amount for future payments",future) { future=it }
                 else Note("Recording a payment won’t transfer money.")
             }
