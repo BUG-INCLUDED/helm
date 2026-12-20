@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application' version '9.5.3'
+    id 'org.jetbrains.kotlin.android' version '2.5.0' apply false
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.5.0'
+    id 'com.google.devtools.ksp' version '2.3.16'
+}
+android {
+    namespace = 'org.helm'
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig {
+        applicationId = 'org.helm.alpha'
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 11
+        versionName = '0.5.2-alpha'
+    }
+    testOptions { unitTests.includeAndroidResources = true }
+    buildFeatures { compose = true; buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+ksp { arg('room.schemaLocation', "$projectDir/schemas") }
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2026.12.00')
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.activity:activity-compose:1.13.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.11.1'
+    implementation 'androidx.room:room-runtime:2.8.5'
+    implementation "com.google.android.gms:play-services-location:21.3.0"
+    ksp 'androidx.room:room-compiler:2.8.5'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation "org.robolectric:robolectric:4.18.1"
+}
+
+tasks.withType(Test).configureEach {
+    // Isolate Robolectric applications and Room singletons between test classes.
+    forkEvery = 1
+    maxHeapSize = "1400m"
+    systemProperty "robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2"
+    ["https.proxyHost", "https.proxyPort", "javax.net.ssl.trustStore", "robolectric.dependency.dir"].each { prop ->
+        if (System.getProperty(prop)) systemProperty prop, System.getProperty(prop)
+    }
+}
